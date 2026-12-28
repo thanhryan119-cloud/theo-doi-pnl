@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<title>Theo dõi PnL</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<form id="khoa" hidden>
+  <h1>Theo dõi PnL</h1>
+  <label for="mk">Mật khẩu</label>
+  <input id="mk" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
+  <label class="nho"><input id="nho" type="checkbox" checked> Nhớ trên máy này</label>
+  <button id="mo">Mở</button>
+  <p id="loi" role="alert"></p>
+</form>
+<div id="app" hidden>
+  <header>
+    <div class="tt" role="status"><i id="cham"></i><span id="ttchu">Đang tải…</span></div>
+    <div class="nut"><button id="dv" title="Đổi đơn vị tiền">USC</button><button id="nen" title="Đổi nền sáng/tối">Nền</button><button id="ra" title="Xoá mật khẩu đã nhớ">Khoá</button></div>
+  </header>
+  <div id="canh" class="canh" role="alert" hidden></div>
+  <nav role="tablist" id="tab"></nav>
+  <main id="ruot"></main>
+  <footer>Chỉ đọc số liệu MT5, không đặt hay sửa lệnh. Ngày tính từ 07:00 đến 07:00 giờ Việt Nam. 100 USC = 1 USD. Phân tích theo quy tắc và lịch sử của chính tài khoản, không phải khuyến nghị đầu tư.</footer>
+</div>
+<div id="tip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
