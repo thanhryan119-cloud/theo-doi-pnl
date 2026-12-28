@@ -37,6 +37,7 @@ ul{margin:6px 0;padding-left:18px}footer{color:var(--phu);font-size:12.5px;margi
 .chu{display:flex;gap:4px 18px;flex-wrap:wrap;font-size:13px;color:var(--phu);margin-bottom:6px}.chu i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .lk0{background:none;border:0;padding:0;min-height:0;text-align:left;font:inherit;text-decoration:underline;text-decoration-color:var(--truc);text-underline-offset:3px}.loc{align-items:center}.loc .ghi{margin:0;white-space:nowrap}
 select{font:inherit;font-size:16px;color:inherit;background:var(--mat);border:1px solid var(--truc);border-radius:8px;padding:8px 10px;max-width:100%}
+.nho0{font-size:13px;padding:2px 10px;min-height:30px}.dan{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.dan .ghi{margin:0;flex-basis:100%}
 .ldau{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}.ldau button{min-width:40px;font-size:18px;line-height:1}.ldau button:disabled{opacity:.35;cursor:default}.ldau span{margin-left:6px}
 .luoi{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}.luoi>span{text-align:center;color:var(--phu);font-size:12px}
 .on{min-height:62px;border:1px solid var(--luoi);border-radius:6px;padding:4px 6px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;min-width:0;overflow:hidden;font-variant-numeric:tabular-nums}.on b{font-size:14px;font-weight:600;white-space:nowrap}
@@ -56,3 +57,4 @@ nav button{flex:1 1 0;min-width:0;min-height:54px;padding:4px 0;font-size:12.5px
 .tb.it tr:nth-child(n+7){display:none}.tb .them{display:block;width:100%;min-height:44px;margin-top:8px}
 #khoa{margin:10vh 16px 0}}
 @media(max-width:600px){nav button{font-size:11px;letter-spacing:-.01em}.luoi{gap:2px}.on{min-height:50px;padding:3px}.on b{font-size:11.5px;letter-spacing:-.03em}.on .pt,.on em{display:none}.tb .lk0{min-height:28px}}
+@media(max-width:600px){.nho0{min-height:38px}.tb td[data-n="Ẩn"]:before{display:none}}
