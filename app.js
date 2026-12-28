@@ -127,7 +127,10 @@ function chiTip(e) {
 /* ---------- mảnh giao diện ---------- */
 const the = (tieu, ghi, ruot, rong) => `<section class="the${rong ? ' rong' : ''}"><h2>${tieu}</h2>${ghi ? `<p class="ghi">${ghi}</p>` : ''}${ruot}</section>`;
 const o1 = (nhan, so_, phu = '') => `<div><span>${nhan}</span><b>${so_}</b>${phu ? `<span>${phu}</span>` : ''}</div>`;
-const bang = (cot, d) => d.length ? `<div class="cuon"><table><thead><tr>${cot.map(c => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${d.map(r => `<tr>${cot.map(c => `<td class="${c[2] || ''}">${c[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="ghi">Không có.</p>';
+let soBang = 0;
+const DAU_THE = new Set(['Lãi/lỗ', 'PnL', 'Đã chốt']);   // cột đưa lên góc phải của thẻ trên điện thoại
+const bang = (cot, d) => { const the = cot.length > 5, id = tab + soBang++, chinh = the ? cot.findIndex(c => DAU_THE.has(c[0])) : -1;
+  return d.length ? `<div class="cuon${the ? ' tb' : ''}${the && d.length > 8 && !moRong.has(id) ? ' it' : ''}"><table><thead><tr>${cot.map(c => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${d.map(r => `<tr>${cot.map((c, i) => { const v = c[1](r); return `<td class="${c[2] || ''}${i === chinh ? ' pl' : ''}${v === '–' ? ' rong0' : ''}" data-n="${c[0]}">${v}</td>`; }).join('')}</tr>`).join('')}</tbody></table>${the && d.length > 8 && !moRong.has(id) ? `<button class="them" data-them="${id}">Xem cả ${d.length} dòng</button>` : ''}</div>` : '<p class="ghi">Không có.</p>'; };
 const gap = (id, chu, ruot) => `<details data-g="${id}"${moRong.has(id) ? ' open' : ''}><summary>${chu}</summary>${ruot}</details>`;
 const d2 = v => usd ? v / 100 : v;
 
@@ -218,9 +221,9 @@ const VE = {
 /* ---------- vẽ + trạng thái ---------- */
 function ve() {
   if (!S) return;
-  anTip(); HINH.length = 0;
+  anTip(); HINH.length = 0; soBang = 0;
   const cuon = [...document.querySelectorAll('.cuon')].map(e => e.scrollLeft);
-  $('#tab').innerHTML = Object.entries(TAB).map(([k, v]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${v}</button>`).join('');
+  $('#tab').innerHTML = Object.entries(TAB).map(([k, v]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${v}</button>`).join(''); $('#app').dataset.tab = tab;
   $('#dv').textContent = dvt();
   if (tab === 'tt' ? !S.tk : !P) $('#ruot').innerHTML = `<section class="the rong"><p>${S.tk || P ? 'Đang chờ bản phân tích đầu tiên (khoảng 1 phút).' : 'Chưa có số liệu tài khoản. Mở MT5 trên máy tính rồi chờ khoảng 1 phút.'}</p></section>`;
   else $('#ruot').innerHTML = VE[tab]();
@@ -239,7 +242,7 @@ function trangThai() {
   else if (S.du_ls === false) { k = 'cham'; m = 'MT5 chưa tải đủ lịch sử lệnh, số đã chốt có thể thiếu.'; }
   else if (loiMang > 2) { k = 'cham'; m = 'Không tải được số liệu mới từ GitHub, đang thử lại.'; }
   i.className = k; $('#ttchu').textContent = 'Cập nhật ' + lau; c.hidden = !m; c.textContent = m;
-  const x = S.tk && tinh(); document.title = x && x.homNay != null && tre <= 420 ? `${tien(x.homNay, true)} ${dvt()} · PnL` : 'Theo dõi PnL';
+  const x = S.tk && tinh(); $('#mini').innerHTML = x && x.homNay != null ? T(x.homNay) + ' ' + dvt() : ''; document.title = x && x.homNay != null && tre <= 420 ? `${tien(x.homNay, true)} ${dvt()} · PnL` : 'Theo dõi PnL';
 }
 async function tai() {
   if (dangTai || !khoa) return; dangTai = true;
@@ -270,13 +273,14 @@ $('#khoa').addEventListener('submit', async e => {
   nut.disabled = false;
 });
 $('#tab').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; scrollTo(0, 0); ve(); } });
-$('#ruot').addEventListener('click', e => { const b = e.target.closest('[data-loc]'); if (b) { locCL = b.dataset.loc; ve(); } });
+$('#ruot').addEventListener('click', e => { const b = e.target.closest('[data-loc]'); if (b) { locCL = b.dataset.loc; ve(); } const m = e.target.closest('[data-them]'); if (m) { moRong.add(m.dataset.them); ve(); } });
 $('#ruot').addEventListener('toggle', e => { const g = e.target.dataset?.g; if (g) e.target.open ? moRong.add(g) : moRong.delete(g); }, true);
 $('#dv').onclick = () => { usd = !usd; kho('dv', usd ? 'USD' : 'USC'); ve(); };
 $('#ra').onclick = () => thoat();
 const datNen = n => { n ? document.documentElement.dataset.nen = n : delete document.documentElement.dataset.nen; };
 $('#nen').onclick = () => { const toi = kho('nen') ? kho('nen') === 'toi' : matchMedia('(prefers-color-scheme:dark)').matches; const n = toi ? 'sang' : 'toi'; kho('nen', n); datNen(n); };
 datNen(kho('nen'));
+const cuonTrang = () => $('#app').classList.toggle('xuong', scrollY > 150); addEventListener('scroll', cuonTrang, { passive: true });
 setInterval(trangThai, 1000);
 setInterval(() => { if (!document.hidden) tai(); }, DOC_MOI * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tai(); });
