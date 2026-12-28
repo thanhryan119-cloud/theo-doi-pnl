@@ -1,13 +1,13 @@
-:root{color-scheme:light;--nen:#f9f9f9;--mat:#fff;--chu:#191919;--phu:#666;--luoi:#e7e7e7;--truc:#c2c2c2;--vien:rgba(11,11,11,.1);--s1:#257de0;--s1n:#cce3fd;--s2:#f47230;--duong:#0aac23;--am:#dc3c3d;--cduong:#006c10;--cam:#b62b2c;--vang:#fbb315}
-@media(prefers-color-scheme:dark){:root:not([data-nen=sang]){color-scheme:dark;--nen:#0b0b0b;--mat:#191919;--chu:#efefef;--phu:#9c9c9c;--luoi:#303030;--truc:#474747;--vien:rgba(255,255,255,.1);--s1:#338ced;--s1n:#0e3d7e;--s2:#e76624;--cduong:#53c556;--cam:#f07f80}}
-:root[data-nen=toi]{color-scheme:dark;--nen:#0b0b0b;--mat:#191919;--chu:#efefef;--phu:#9c9c9c;--luoi:#303030;--truc:#474747;--vien:rgba(255,255,255,.1);--s1:#338ced;--s1n:#0e3d7e;--s2:#e76624;--cduong:#53c556;--cam:#f07f80}
+:root{color-scheme:light;--nen:#e9efee;--mat:#fbfdfc;--chu:#10201e;--phu:#50625f;--luoi:#dde6e4;--truc:#a9b9b6;--vien:transparent;--s1:#0f766e;--s1n:#c5e4e0;--tren:#fff;--s2:#c2570c;--duong:#12925a;--am:#d6373f;--cduong:#0b7043;--cam:#b3232c;--vang:#e0a21a;--lai:#0b6b45;--lo:#ab2430;--hoa:#46595c}
+@media(prefers-color-scheme:dark){:root:not([data-nen=sang]){color-scheme:dark;--nen:#091312;--mat:#14211f;--chu:#e8f1ef;--phu:#9fb2ae;--luoi:#263835;--truc:#455a56;--vien:transparent;--s1:#3cbfae;--s1n:#15463f;--tren:#06201c;--s2:#f08a3c;--duong:#2fae72;--am:#e5565b;--cduong:#62d59c;--cam:#ff9a98;--vang:#f0b93a;--lai:#0b5c3c;--lo:#8c1f2a;--hoa:#34474a}}
+:root[data-nen=toi]{color-scheme:dark;--nen:#091312;--mat:#14211f;--chu:#e8f1ef;--phu:#9fb2ae;--luoi:#263835;--truc:#455a56;--vien:transparent;--s1:#3cbfae;--s1n:#15463f;--tren:#06201c;--s2:#f08a3c;--duong:#2fae72;--am:#e5565b;--cduong:#62d59c;--cam:#ff9a98;--vang:#f0b93a;--lai:#0b5c3c;--lo:#8c1f2a;--hoa:#34474a}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--nen);color:var(--chu);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
 button,input{font:inherit;color:inherit}button{cursor:pointer;background:var(--mat);border:1px solid var(--vien);border-radius:8px;padding:6px 12px;min-height:36px}
 button:hover{border-color:var(--truc)}:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
 #khoa{max-width:340px;margin:18vh auto 0;padding:24px;background:var(--mat);border:1px solid var(--vien);border-radius:12px;display:grid;gap:10px}
 #khoa h1{font-size:20px;margin:0 0 6px}#khoa input[type=password]{width:100%;padding:10px;border:1px solid var(--truc);border-radius:8px;background:var(--nen);font-size:16px}
-#khoa .nho{display:flex;gap:8px;align-items:center;color:var(--phu)}#mo{background:var(--s1);color:#fff;border:0;font-weight:600;min-height:44px}#loi{color:var(--cam);margin:0;min-height:1.5em}
+#khoa .nho{display:flex;gap:8px;align-items:center;color:var(--phu)}#mo{background:var(--s1);color:var(--tren);border:0;font-weight:600;min-height:44px}#loi{color:var(--cam);margin:0;min-height:1.5em}
 #app{max-width:1180px;margin:0 auto;padding:0 16px 32px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0 8px;flex-wrap:wrap}
 .tt{display:flex;align-items:center;gap:8px;color:var(--phu);font-size:14px;font-variant-numeric:tabular-nums}.tt i{width:10px;height:10px;border-radius:50%;background:var(--truc);flex:none}
@@ -58,3 +58,10 @@ nav button{flex:1 1 0;min-width:0;min-height:54px;padding:4px 0;font-size:12.5px
 #khoa{margin:10vh 16px 0}}
 @media(max-width:600px){nav button{font-size:11px;letter-spacing:-.01em}.luoi{gap:2px}.on{min-height:50px;padding:3px}.on b{font-size:11.5px;letter-spacing:-.03em}.on .pt,.on em{display:none}.tb .lk0{min-height:28px}}
 @media(max-width:600px){.nho0{min-height:38px}.tb td[data-n="Ẩn"]:before{display:none}}
+/* Liếc là biết: khối đầu đổi màu theo lãi/lỗ hôm nay */
+.the,#khoa{border-radius:20px}button{border-radius:999px}nav button{border-radius:0}.on,select,#khoa input[type=password]{border-radius:10px}.lk0{border-radius:0}.so b{font-size:22px;letter-spacing:-.01em}
+.the button:not(.on,.lk0){background:var(--nen)}.the .loc button[aria-pressed=true]{background:var(--s1);color:var(--tren);box-shadow:none}
+.hero{font-size:clamp(46px,15vw,76px);font-weight:750;letter-spacing:-.04em}
+.the:has(.hero){--mat:var(--hoa);--chu:#fff;--phu:rgba(255,255,255,.88);--luoi:rgba(255,255,255,.25);--truc:rgba(255,255,255,.5);--s1:#fff;--s1n:rgba(255,255,255,.25);--cduong:#fff;--cam:#fff;color:#fff;padding:20px 18px}
+.the:has(.hero.d){--mat:var(--lai)}.the:has(.hero.a){--mat:var(--lo)}
+@media(max-width:600px){.on{border-radius:7px;padding:3px 2px}.on b{font-size:11px;letter-spacing:-.04em}}
