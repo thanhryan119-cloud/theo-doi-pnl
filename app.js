@@ -3,7 +3,7 @@ const GOC = 'https://raw.githubusercontent.com/thanhryan119-cloud/theo-doi-pnl/d
 const DOC_MOI = 15, SO_TEN = 40;            // mỗi 15 giây đổi một tên file, quay vòng 10 phút (xem day_du_lieu.py)
 const $ = s => document.querySelector(s);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-let khoa = null, S = null, P = null, vp = null, tab = 'tt', usd = kho('dv') === 'USD', locCL = '', loiMang = 0, dangTai = false, moRong = new Set();
+let khoa = null, S = null, P = null, vp = null, tab = 'tt', usd = kho('dv') === 'USD', locCL = '', loiMang = 0, dangTai = false, moRong = new Set(['ec']);
 function kho(k, v) { try { if (v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { } return null; }
 
 /* ---------- khoá: chỉ lưu CryptoKey không xuất ra được, không lưu mật khẩu ---------- */
@@ -26,8 +26,11 @@ async function taiGoi(loai) {
 }
 async function giai(b, loai, k) {
   const ro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(20, 32), additionalData: new TextEncoder().encode(loai) }, k, b.slice(32));
-  return new Response(new Blob([ro]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  return doiTen(await new Response(new Blob([ro]).stream().pipeThrough(new DecompressionStream('gzip'))).json());
 }
+/** Tên hiển thị thay cho tên trong số liệu, áp dụng cho cả khoá lẫn giá trị */
+const TEN_TAY = 'thanhthanh', DOI_TEN = { 'Lệnh tay': TEN_TAY };
+const doiTen = o => typeof o === 'string' ? DOI_TEN[o] ?? o : Array.isArray(o) ? o.map(doiTen) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [DOI_TEN[k] ?? k, doiTen(v)])) : o;
 
 /* ---------- định dạng ---------- */
 const so = (x, k = 0) => x == null ? '–' : Number(x).toLocaleString('vi-VN', { minimumFractionDigits: k, maximumFractionDigits: k }).replace('-', '−');
@@ -268,6 +271,11 @@ function ruiRo() {
   return S.mo.length ? rr : '<p class="ghi">Không có lệnh đang mở.</p>';
 }
 const loiKhuyen = d => { const M = { 1: 'Sửa ngay', 2: 'Nên làm', 3: 'Cân nhắc' }; return d.map(x => `<div class="lk"><span class="muc m${x.muc}">${M[x.muc]}</span><div><p><b>${ten(x.doi_tuong)}:</b> ${E(x.de_xuat)}</p><p>${E(x.van_de)}</p></div></div>`).join(''); };
+/** Việc nên làm: 3 lời khuyên gấp nhất, còn lại bấm để mở */
+function nenDeY() {
+  const lk = [...P.loi_khuyen].sort((a, b) => a.muc - b.muc), dt = new Set(), nb = lk.filter(q => q.muc < 3 && !dt.has(q.doi_tuong) && dt.add(q.doi_tuong)).slice(0, 3);
+  return lk.length ? the('Nên để ý', '', nb.map(q => `<div class="dong viec"><span class="muc m${q.muc}">${ten(q.doi_tuong)}<small>${E(q.de_xuat.split(/(?<=[^\d])\. /).slice(0, 2).join('. ').replace(/\.$/, ''))}.</small></span></div>`).join('') + gap('lk', `Xem cả ${lk.length} lời khuyên và lý do`, loiKhuyen(lk)), true) : '';
+}
 const VE = {
   tt() {
     const k = S.tk, x = tinh(), g = S.gia, md = P?.cai_dat.maxdd_muc_tieu_pct || 20, K = cacKy(x), kd = K[kyDo] ? kyDo : 'nay'; let h = '';
@@ -278,6 +286,8 @@ const VE = {
     // 2. Các kỳ: vừa là bảng số, vừa là nút đổi biểu đồ và hai khối bên dưới
     const R = K[kd], tm = ngayTam || chonNgay || [R.tu, R.den], d0 = P ? Math.min(S.hn, ...P.ngay.map(d => d.ngay)) : S.hn, mo_ = moRong.has('chonngay');
     h += `<section class="the rong"><div class="kys" role="group" aria-label="Chọn kỳ, ngày theo MT5">${Object.entries(K).filter(e => e[0] !== 'chon').map(([m, r]) => `<button data-kydo="${m}" aria-pressed="${m === kd}"><span>${r.ten}</span><b class="${lop(r.tien)}">${tien(r.tien, true)}</b><small>${r.pt == null ? '–' : dau(r.pt, 2) + '%'}</small></button>`).join('')}</div>${K.all ? `<div class="kyn"><button data-monc="1" aria-expanded="${mo_}" aria-pressed="${kd === 'chon'}">${kd === 'chon' ? `${R.ten}: <b class="${lop(R.tien)}">${tien(R.tien, true)}</b> (${dau(R.pt, 2)}%)` : 'Chọn từ ngày tới ngày'}</button>${mo_ ? `<div class="kyo"><label>Từ <input type="date" id="tungay" min="${isoNgay(d0)}" max="${isoNgay(S.hn)}" value="${isoNgay(tm[0])}"></label><label>Tới <input type="date" id="denngay" min="${isoNgay(d0)}" max="${isoNgay(S.hn)}" value="${isoNgay(tm[1])}"></label><button data-xemky="1">Xem</button></div>` : ''}</div>` : ''}<p class="ghi">Các số trên là lãi/lỗ đã chốt. Đường dưới là vốn, gồm cả thả nổi${R.von == null ? '' : `: ${tien(R.von, true)} trong kỳ`}.</p>${duongKy(x, R)}<p class="ghi nap">${GHI_GIO}.</p></section>`;
+    // EC chung
+    if (P?.ms) h += veEC();
     // 3. Rủi ro trong kỳ
     const su = x.homNay == null ? null : sutKy(x, R, kd), ngayKy = [...R.n.map(d => [d.ngay, d.chot]), ...(R.nay ? [[S.hn, S.chot]] : [])], xau = ngayKy.reduce((a, d) => !a || d[1] < a[1] ? d : a, null), tk_ = kd === 'nay' ? 'hôm nay' : kd === 'all' ? 'từ đầu' : kd === 'chon' ? R.ten : R.ten.toLowerCase();
     const mm = [...new Set(S.mo.map(m => m.ma))].map(ma => { const d = S.mo.filter(m => m.ma === ma), r = d.reduce((s, m) => s + m.h * m.kl, 0), hs = S.ks?.[ma] || 0; return { ma, r, hs, gia: d[0].nay }; });
@@ -290,9 +300,8 @@ const VE = {
     // 5. Lịch và bảng từng ngày
     if (P?.ms) h += the('Lịch lãi/lỗ', `Chỉ lãi/lỗ đã chốt, theo ngày đóng lệnh trên MT5${an.size ? ', không tính EA đã ẩn' : ''}`, veLich(), true);
     if (P) h += bangNgay();
-    // 6. Việc nên làm
-    if (P) { const lk = [...P.loi_khuyen].sort((a, b) => a.muc - b.muc), dt = new Set(), nb = lk.filter(q => q.muc < 3 && !dt.has(q.doi_tuong) && dt.add(q.doi_tuong)).slice(0, 3);
-      if (lk.length) h += the('Nên để ý', '', nb.map(q => `<div class="dong viec"><span class="muc m${q.muc}">${ten(q.doi_tuong)}<small>${E(q.de_xuat.split(/(?<=[^\d])\. /).slice(0, 2).join('. ').replace(/\.$/, ''))}.</small></span></div>`).join('') + gap('lk', `Xem cả ${lk.length} lời khuyên và lý do`, loiKhuyen(lk)), true); }
+    // 6. EC từng EA
+    if (P?.ms) h += ecTungEA();
     return h;
   },
   hs() {
@@ -301,6 +310,7 @@ const VE = {
     h += `<section class="the rong"><h2>Từ đầu đến nay</h2><p class="ghi">${so(t.so_lenh)} lệnh trong ${t.so_ngay} ngày, theo lệnh đã đóng, bỏ nạp/rút</p><div class="so">${r ? o1('Lãi/lỗ đã chốt', T(r.tien), `${dau(r.pt, 2)}%, tính cả thả nổi ${tien(r.von, true)}`) : o1('Đã chốt', T(t.tien))}${o1('Sụt sâu nhất', so(t.sut_max_pct, 1) + '%', 'Từ đỉnh vốn' + (t.sut_max_luc ? ', ' + ngayGio(t.sut_max_luc) : ''))}${o1('Profit factor', pf(t.pf), 'Lãi gộp / lỗ gộp')}${o1('Thắng', so(t.ti_le_thang) + '%', `TB thắng ${tien(t.tb_thang)}, thua ${tien(t.tb_thua)}`)}</div>`;
     if (M) h += duongDoi(M.duong[-1]);
     h += (it ? `<p class="ghi">Mới ${t.so_ngay} ngày: chưa đủ để tin các số quy ra năm (Sharpe, APR) nên để trong phần chi tiết.</p>` : `<div class="so">${o1('Sharpe', so(t.sharpe, 2), 'Quy năm')}${g ? o1('APR', so(g.apr, 1) + '%') : ''}</div>`) + '</section>';
+    h += nenDeY();
     h += (n.length ? the('Lãi/lỗ từng ngày', `Đã chốt, ${dvt()}. ${tot}/${n.length} ngày lãi; tốt nhất ${ngay(max.ngay)} ${tien(max.chot, true)}; xấu nhất ${ngay(min.ngay)} ${tien(min.chot, true)}`, cot(n.map(r => [ngay(r.ngay), d2(r.chot), `${ngay(r.ngay)}: chốt ${tien(r.chot, true)} ${dvt()}, ${r.so_lenh} lệnh, thả nổi cuối ngày ${tien(r.noi_cuoi, true)}`]), { ten: 'Lãi lỗ từng ngày' }), true) : '');
     h += nhom('ngay', 'Từng ngày, đủ cột và theo chiến lược', `${n.length} ngày`, () => the('Bảng từng ngày', 'Vốn giảm sâu nhất: từ đỉnh trong ngày, đo theo phút', bang([['Ngày', r => ngay(r.ngay), '', r => r.ngay], ['Đã chốt', r => T(r.chot)], ['% số dư', ptNgay], ['Lệnh', r => r.so_lenh], ['Thả nổi cuối ngày', r => tien(r.noi_cuoi, true)], ['Vốn thay đổi', r => tien(r.ca_noi, true)], ['Giảm sâu nhất', r => tien(r.dd)], ['Nạp/rút', r => r.nap ? tien(r.nap, true) : '–'], ['Biên độ vàng', r => r.bien_do == null ? '–' : so(r.bien_do) + ' $'], ['Vàng đổi', r => r.vang == null ? '–' : dau(r.vang, 1) + ' $']], [...n].reverse()), true)
       + the('Đã chốt theo chiến lược từng ngày', dvt(), bang([['Ngày', r => ngay(r.ngay), '', r => r.ngay], ...cls.map(c => [ten(c), r => r.cl[c] == null ? '–' : T(r.cl[c])])], [...n].reverse()), true)
@@ -414,10 +424,9 @@ function veEA() {
   const dsAn = [...an].filter(m => M.ten[m]), khoiAn = dsAn.length ? `<div class="dan"><span class="ghi">Đã ẩn ${dsAn.length} EA, không tính vào tổng và lịch. Bấm để hiện lại:</span>${dsAn.map(m => `<button class="nho0" data-an="${m}">+ ${ten(M.ten[m])}</button>`).join('')}<button class="nho0" data-an="het">Hiện hết</button></div>` : '';
   const tay = d.filter(r => r.magic === 0), may = d.filter(r => r.magic !== 0), c = (q, k) => q.reduce((s, r) => s + (r[k] || 0), 0), co = d.filter(r => r.n), ch = d.filter(r => !r.n);
   const khoi = (nhan, q) => o1(nhan, T(c(q, 'net')), `${so(c(q, 'n'))} lệnh, PF ${c(q, 'lo') > 0 ? pf(c(q, 'lai') / c(q, 'lo')) : c(q, 'lai') > 0 ? '∞' : '–'}`);
-  h += `<section class="the rong">${nutLoc(KY, ky, 'ky')}<div class="so ba">${khoi('Lệnh tay', tay)}${khoi('Các EA cộng lại', may)}${khoi('Tổng', d)}</div><p class="ghi nap">Lãi/lỗ đã chốt, ${dvt()}. Lệnh tay là lệnh không có magic.</p></section>`;
+  h += `<section class="the rong">${nutLoc(KY, ky, 'ky')}<div class="so ba">${khoi(TEN_TAY, tay)}${khoi('Các EA cộng lại', may)}${khoi('Tổng', d)}</div><p class="ghi nap">Lãi/lỗ đã chốt, ${dvt()}. ${TEN_TAY} là các lệnh vào tay, không có magic.</p></section>`;
   const hang = r => { const mo = chonMg === r.magic; return `<div class="ea"><button class="eah" data-mg="${r.magic}" aria-expanded="${mo}"><span><b>${mgTen(r)}</b><small>${r.n ? `${so(r.n)} lệnh${r.n < 30 ? ' (còn ít)' : ''}, thắng ${so(r.thang / r.n * 100)}%, PF ${pf(r.pf)}` : `${r.mo} lệnh đang mở`}${r.n && r.mo ? `, thả nổi ${tien(r.noi, true)}` : ''}</small></span>${duongNho(r.magic)}<b>${T(r.n ? r.net : r.noi)}</b></button>${mo ? chiTietEA(r) : ''}</div>`; };
   h += the('Xếp hạng', 'Đường nhỏ là đường vốn từ đầu, gồm thả nổi, mỗi EA một thang riêng. Bấm một dòng để xem lớn.', `<div class="sx luon"><label>Xếp theo <select id="chonxep">${Object.entries(XEP).map(([k, v]) => `<option value="${k}"${k === xep ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></label>${nutChieu('data-chieu="1"', xepG)}</div>` + khoiAn + (co.map(hang).join('') || '<p>Không có EA nào đóng lệnh trong kỳ này.</p>') + (ch.length ? `<h3>Chưa đóng lệnh nào, đang thả nổi</h3>` + ch.map(hang).join('') : ''), true);
-  h += nhom('ec', 'Đường vốn từng EA', `${d.length} biểu đồ`, () => (an.size ? '' : the('Toàn tài khoản', `Từ đầu, ${dvt()}`, duongDoi(P.ms.duong[-1]), true)) + [...co, ...ch].map(r => { const q = P.ms.bang.all.find(z => z.magic === r.magic) || r; return the(mgTen(r), `Từ đầu: chốt ${tien(q.net, true)}${q.mo ? `, thả nổi ${tien(q.noi, true)}` : ''}, sụt sâu nhất ${tien(q.ddn)}`, duongDoi(duongEA(r.magic), true)); }).join(''));
   h += nhom('ms', 'Bảng đầy đủ kiểu MagicStats', `${d.length} EA, 18 cột`, () => { let h = '';
   h += `<section class="the rong"><p class="ghi">Cùng cách tính với EA MagicStats. % trên vốn ${tien(M.von)} ${dvt()}. Cập nhật ${gioVN(P.luc)}, 5 phút một lần.</p><div class="so">${o1('Lãi/lỗ', T(g.net), pv(g.net) + ' vốn')}${o1('Số lệnh', so(g.n), g.n ? `Thắng ${tyLe(g)}%, ${g.thua} lệnh thua` : '')}${o1('Profit factor', g.n ? pf(g.pf) : '–', g.n ? `Lãi ${tien(g.lai)} / lỗ ${tien(g.lo)}` : '')}${o1('Sharpe', g.n ? so(g.sharpe, 2) : '–', 'Theo ngày, quy năm')}${o1('Sụt đã chốt', g.dd == null ? '–' : so(g.dd / M.von * 100, 2) + '%', g.dd == null ? 'Hiện hết EA để xem' : tien(g.dd))}${o1('Sụt gồm thả nổi', g.ddn == null ? '–' : so(g.ddn / M.von * 100, 2) + '%', (g.ddn == null ? 'Hiện hết EA để xem' : tien(g.ddn)) + (g.ddn_luc ? ', ' + ngayGio(g.ddn_luc) : ''))}${o1('Lãi / sụt sâu nhất', g.ddn ? so(g.net / g.ddn, 2) : '–', 'Càng cao càng tốt')}${o1('APR', g.n ? so(g.apr, 1) + '%' : '–', g.n && (g.cuoi - g.dau) < 60 * 864e5 ? 'Quá ngắn, chưa đáng tin' : '')}${o1('Tổng lot', so(g.lot || 0, 2))}${o1('Đang thả nổi', T(g.noi || 0), `${g.mo || 0} lệnh, ${so(g.lot_mo || 0, 2)} lot`)}</div></section>`;
   const cot_ = [['EA', r => r.magic === -1 ? '<b>Tổng</b>' : mgTen(r)], ['Lệnh', r => r.n], ['% thắng', tyLe], ['Lãi/lỗ', r => T(r.net)], ['% vốn', r => pv(r.net)], ['APR', r => nh(r, x => so(x.apr, 1) + '%')], ['Sụt chốt', r => tien(r.dd)], ['Sụt chốt %', r => r.dd == null ? '–' : so(r.dd / M.von * 100, 2) + '%'], ['Sụt thả nổi', r => tien(r.ddn)], ['Sụt thả nổi %', r => r.ddn == null ? '–' : so(r.ddn / M.von * 100, 2) + '%'], ['PF', r => nh(r, x => pf(x.pf))], ['Sharpe', r => nh(r, x => so(x.sharpe, 2))], ['Tổng lot', r => nh(r, x => so(x.lot, 2))], ['Lot TB', r => nh(r, x => so(x.lot / x.n, 2))], ['Lot min', r => nh(r, x => so(x.lot_min, 2))], ['Lot max', r => nh(r, x => so(x.lot_max, 2))], ['Đang mở', r => r.mo ? T(r.noi) : '–'], ['Mã', r => E(r.ma) || '–', 't'], ['Ẩn', r => r.magic === -1 ? '–' : `<button class="nho0" data-an="${r.magic}" aria-label="Ẩn ${mgTen(r)}">Ẩn</button>`, 't']];
@@ -425,6 +434,17 @@ function veEA() {
   return h; });
   h += nhom('tc', 'Tính chất và hành vi', 'Lot, chồng lệnh, giá chạy ngược', ctTinhChat);
   return h;
+}
+/** Một thẻ đường vốn. q: số từ đầu {net, mo, noi, ddn}; ddn trống thì không ghi sụt */
+const theEC = (nhan, q, mg, rong) => the(nhan, `Từ đầu, ${dvt()}: chốt ${tien(q.net || 0, true)}${q.mo ? `, thả nổi ${tien(q.noi, true)}` : ''}${q.ddn == null ? '' : `, sụt sâu nhất ${tien(q.ddn)}`}`, duongDoi(duongEA(mg), !rong), rong);
+/** EC chung: toàn tài khoản, các EA cộng lại, lệnh tay. Đường cộng sẵn gồm mọi EA nên đang ẩn EA nào thì không vẽ */
+const eaHien = () => P.ms.bang.all.filter(r => r.magic !== -1 && hienMg(r.magic)).sort((a, b) => soSanh(XEP.net[1](a), XEP.net[1](b), -1));
+const ecTungEA = () => { const d = eaHien().filter(r => r.magic !== 0); return nhom('ec', 'EC từng EA', `${d.length} biểu đồ`, () => d.map(r => theEC(mgTen(r), r, r.magic)).join('')); };
+function veEC() {
+  const M = P.ms, d = eaHien(), tay = d.find(r => r.magic === 0), ea = d.filter(r => r.magic !== 0), c = k => ea.reduce((s, r) => s + (r[k] || 0), 0), anEA = [...an].some(m => m !== '0' && M.ten[m]);
+  let h = an.size ? the('EC', '', '<p>Đang ẩn một số EA nên không vẽ được đường cộng chung. Vào tab EA, bấm “Hiện hết” để xem lại.</p>', true) : theEC('EC toàn tài khoản', M.bang.all.find(r => r.magic === -1), -1, true);
+  if (M.duong[-2] && !anEA) h += theEC('EC các EA cộng lại', { net: c('net'), mo: c('mo'), noi: c('noi') }, -2, !tay);
+  return h + (tay ? theEC(`EC ${TEN_TAY}`, tay, 0, !M.duong[-2] || anEA) : '');
 }
 /** Đường vốn của một EA, bỏ đoạn đầu khi EA chưa có lệnh nào */
 function duongEA(mg) { const d = P.ms.duong[mg] || [], i = d.findIndex(p => p[1] || p[2] || p[3]); return i < 0 ? [] : d.slice(Math.max(0, i - 1)); }
