@@ -247,6 +247,11 @@ const ptNgay = r => { const g = r.so_du_dau > 0 ? r.so_du_dau : r.nap; return g 
 /** Bảng gọn từng ngày: 10 ngày gần nhất, đủ cột thì ở tab Hiệu suất */
 /** Hoàn phí: 100 lot cent được 8 đô, trả vào sáng hôm sau. Luôn hiện bằng đô. Chỉ là ước tính, không cộng vào lãi/lỗ */
 const HOAN_100LOT = 8, hoan = l => so(l / 100 * HOAN_100LOT, 2) + ' $';
+/** % trên vốn ban đầu và APR của một kỳ. Từ đầu thì lấy APR của bảng EA để hai nơi báo một số */
+function phanVon(R, all) {
+  const V = P.ms.von, n = Math.round((R.den - R.tu) / NG) + 1, apr = all ? P.ms.bang.all.find(r => r.magic === -1)?.apr : n >= 7 ? R.tien / V * 100 * 365.25 / n : null;
+  return `<div class="so ba">${o1('Lãi/lỗ đã chốt', T(R.tien), R.ten)}${o1('% vốn ban đầu', `<span class="${lop(R.tien)}">${pv(R.tien)}</span>`, `Trên ${tien(V)} ${dvt()}`)}${o1('APR', apr == null ? '–' : `<span class="${lop(apr)}">${dau(apr, 1)}%</span>`, apr == null ? 'Cần từ 7 ngày' : n < 60 ? `Mới ${n} ngày, chưa đáng tin` : 'Quy ra một năm')}</div>`;
+}
 /** Tổng lot của các lệnh đã đóng từ ngày tu tới ngày den (tính một chiều), tách lệnh vào tay và EA */
 function lotKy(tu, den) {
   const o = { tay: 0, ea: 0 };
@@ -284,6 +289,58 @@ function nenDeY() {
   const lk = [...P.loi_khuyen].sort((a, b) => a.muc - b.muc), dt = new Set(), nb = lk.filter(q => q.muc < 3 && !dt.has(q.doi_tuong) && dt.add(q.doi_tuong)).slice(0, 3);
   return lk.length ? the('Nên để ý', '', nb.map(q => `<div class="dong viec"><span class="muc m${q.muc}">${ten(q.doi_tuong)}<small>${E(q.de_xuat.split(/(?<=[^\d])\. /).slice(0, 2).join('. ').replace(/\.$/, ''))}.</small></span></div>`).join('') + gap('lk', `Xem cả ${lk.length} lời khuyên và lý do`, loiKhuyen(lk)), true) : '';
 }
+/* ---------- thị trường: vàng, BTC, Mỹ ---------- */
+let ttChon = 'vang', tinChon = '';
+const TT_SL = { giu: ['Đang giữ', 'd'], dao: ['Đã đảo chiều', 'd'], cho: ['Chờ thêm số liệu', ''], moi: ['Mới', ''], bo: ['Đã bỏ', 'a'] };
+const TT_DOI = { giu: 'giữ', dao: 'đảo chiều', cho: 'chờ', bo: 'bỏ' };
+const phanTram = (x, k = 2) => `<span class="${lop(x)}">${dau(x, k)}%</span>`;
+/** Chỉ nói nghiêng khi mô hình đã hơn tỉ lệ nền trên lịch sử và lệch đủ xa 50% */
+const nghieng = m => m.kiem.t >= 2 && Math.abs(m.p - 50) >= 3 ? (m.p > 50 ? 'Nghiêng tăng' : 'Nghiêng giảm') : 'Chưa có lợi thế hướng';
+const giaTT = m => m.ma === 'vang' ? S.gia?.bid ?? m.dong : P.ttm.gia?.[m.ma]?.gia ?? m.dong;
+const bdTT = m => { const b = P.bien_do, g = m.dong; return m.ma === 'vang' && b ? { p10: b.p10, p50: b.p50, p90: b.p90 } : { p10: m.bd.p10 * g / 100, p50: m.bd.p50 * g / 100, p90: m.bd.p90 * g / 100 }; };
+function veTT() {
+  const Q = P.ttm; if (!Q?.ds?.length) return '';
+  const m = Q.ds.find(q => q.ma === ttChon) || Q.ds[0], b = bdTT(m), le = m.dong < 1000 ? 2 : 0, my = m.ma === 'spx' || m.ma === 'ndx', dv = my ? ' điểm' : ' $'; let h = '';
+  h += `<section class="the rong"><h2>Các thị trường</h2><p class="ghi">Bấm một thị trường để xem suy luận. % là thay đổi của phiên đã đóng gần nhất.</p><div class="ttk">${Q.ds.map(q => `<button data-tt="${q.ma}" aria-pressed="${q.ma === m.ma}"><span>${E(q.ten)}</span><b>${so(giaTT(q), q.ma === 'vang' ? 1 : 0)}</b><small>${phanTram(q.doi1)}</small></button>`).join('')}</div><div class="so ttp">${(Q.phu || []).map(q => o1(E(q.ten), so(q.gia, 2), `${dau(q.doi1, 2)} phiên trước, ${dau(q.doi5, 2)} trong 5 phiên`)).join('')}</div>${Q.loi?.length ? `<p class="ghi nap">Chưa tính được: ${E(Q.loi.join('; '))}</p>` : ''}</section>`;
+  const giu = m.sl.filter(s => (s.tt === 'giu' || s.tt === 'dao')), dang = giu.filter(s => s.dau), cau = s => s.tt === 'dao' ? `${E(s.y)}. Nhưng lâu nay hay ngược lại, nên tính ${s.dau > 0 ? 'tăng' : 'giảm'}` : E(s.y);
+  const ly = dang.length ? dang.map(s => `<div class="dong"><span>${cau(s)}<small>Đúng ${so(s.ti_le, 1)}% trên khoảng ${so(s.n)} lần gần đây</small></span><b class="${lop(s.them)}">${dau(s.them, 1)} điểm %</b></div>`).join('') : `<p>${giu.length ? 'Các suy luận đang giữ không có tín hiệu ở phiên này' : 'Hiện không suy luận nào đủ bằng chứng để dùng'}, nên khả năng tăng bằng tỉ lệ nền.</p>`;
+  h += the(`${E(m.ten)}: phiên kế tiếp`, `Lập sau khi đóng phiên ${ngay(m.ngay)}, giá đóng ${so(m.dong, le)}`, `<div class="so">${o1('Khả năng tăng', so(m.p, 1) + '%', `Tỉ lệ nền ${so(m.nen, 1)}%`)}${o1('Khả năng giảm', so(100 - m.p, 1) + '%', nghieng(m))}${o1('Biên độ dự kiến', so(b.p50, le) + dv, `80% khả năng: ${so(b.p10, le)}–${so(b.p90, le)}`)}${o1('5 / 20 phiên qua', `${phanTram(m.doi5, 1)} / ${phanTram(m.doi20, 1)}`)}</div><div class="thanh moc ttl" role="img" aria-label="Khả năng tăng ${so(m.p)}%"><i style="width:${m.p}%"></i><u style="left:${m.nen}%"></u></div><p class="ghi">Vạch đứng là tỉ lệ nền: số phiên tăng xưa nay. ${m.kiem.t >= 2 ? `Trên ${so(m.kiem.n)} phiên kiểm lại, cách này hơn tỉ lệ nền.` : `Trên ${so(m.kiem.n)} phiên kiểm lại, cách này chưa hơn tỉ lệ nền, nên đừng dựa vào để chọn hướng. Biên độ thì đáng tin hơn: vùng 80% chứa ${so(m.bd.phu)}% số phiên.`}</p>`, true);
+  h += the('Vì sao', 'Các suy luận đang được giữ và đẩy khả năng tăng lên hay xuống', ly, false);
+  const t = Q.tom?.[my ? 'my' : m.ma];
+  h += the(`${E(m.ten)} 90 phiên`, 'Giá đóng cửa', duong(m.duong, { nhanX: ngay, khongSo0: 1, nua: 1, cao: 200, ten: 'Giá ' + E(m.ten), so: q => so(q, le) }));
+  h += veTin(my ? 'my' : m.ma, m);
+  h += nhom('ttsl' + m.ma, `Theo dõi suy luận ${E(m.ten)}`, `${giu.length} đang giữ, ${m.sl.filter(s => s.tt === 'bo').length} đã bỏ`, () => the('Từng suy luận', 'Chấm lại sau mỗi phiên, phiên gần đây nặng hơn. Còn đúng thì giữ, hết đúng thì bỏ, sai đều thì đảo chiều.', bang([['Suy luận', r => E(r.ten), 'w'], ['Trạng thái', r => `<span class="${TT_SL[r.tt][1]}">${TT_SL[r.tt][0]}</span>`, 't'], ['Đúng', r => so(r.ti_le, 1) + '%', '', r => r.ti_le], ['Số lần', r => so(r.n), '', r => r.n], ['Phiên này', r => r.dau ? (r.dau > 0 ? 'Tăng' : 'Giảm') : 'Không có', 't']], m.sl), true)
+    + the('Thay đổi trong 60 phiên', '', m.doi.length ? bang([['Ngày', r => ngay(r.ngay), '', r => r.ngay], ['Suy luận', r => E(r.ten), 'w'], ['Đổi', r => `${TT_DOI[r.tu]} → ${TT_DOI[r.den]}`, 't']], m.doi) : '<p>Không suy luận nào đổi trạng thái.</p>')
+    + the('Chấm dự báo thật', `Ghi trước khi có kết quả, từ phiên ${ngay(m.nk.tu)}`, m.nk.n ? `<div class="so">${o1('Đã chấm', so(m.nk.n) + ' phiên')}${o1('Đúng hướng', m.nk.n_nghieng ? `${m.nk.dung}/${m.nk.n_nghieng}` : '–', 'Chỉ tính phiên lệch từ 3 điểm %')}${o1('Biên độ trong vùng', `${m.nk.trong}/${m.nk.n}`)}${o1('Chiều tin đúng', m.nk.n_tin ? `${m.nk.dung_tin}/${m.nk.n_tin}` : '–', 'Chưa dùng để tính khả năng')}</div>` + bang([['Phiên', r => ngay(r.ngay), '', r => r.ngay], ['Khả năng tăng', r => so(r.p * 100, 1) + '%', '', r => r.p], ['Kết quả', r => phanTram(r.doi), '', r => r.doi], ['Hướng', r => r.dung == null ? '–' : r.dung ? 'Đúng' : 'Sai', 't'], ['Biên độ', r => r.trong ? 'Trong vùng' : 'Ngoài vùng', 't']], m.nk.ds) : '<p>Chưa phiên nào có kết quả. Dự báo đầu tiên đã ghi, sẽ chấm khi phiên kế tiếp đóng.</p>'));
+  return h;
+}
+function veTin(k, m) {
+  const Q = P.ttm, ds0 = tinChon === 'vm' ? 'vm' : k, ds = (Q.tin?.[ds0] || []).filter(r => /^https:\/\//.test(r.l)), t = Q.tom?.[ds0];
+  const nut = `<div class="loc"><button data-tin="" aria-pressed="${ds0 === k}">${k === 'my' ? 'Chứng khoán Mỹ' : E(m.ten)}</button><button data-tin="vm" aria-pressed="${ds0 === 'vm'}">Fed, lạm phát</button></div>`;
+  const chu = t?.chu_de?.length ? `<div class="ttcd">${t.chu_de.map(c => `<p><b>${E(c.ten)}</b> (${c.n} tin). ${E(c.y)}</p>`).join('')}</div>` : '';
+  return the('Tin tức', `${t ? `24 giờ qua: ${t.n} tin, ${t.len} tít nói tăng, ${t.xuong} tít nói giảm. ` : ''}Tải lúc ${gioVN(Q.tin_luc)}`, nut + chu + (ds.length ? `<div class="tin">${ds.map(r => `<a href="${E(r.l)}" target="_blank" rel="noopener noreferrer"><span>${E(r.td)}</span><small>${E(r.ng)}, ${gioVN(r.t)}${r.cd.length ? ' · ' + E(r.cd.join(', ')) : ''}</small></a>`).join('')}</div>` : '<p>Chưa có tin.</p>') + '<p class="ghi nap">Tít lấy tự động từ Google News. Ảnh hưởng ghi ở trên là thói quen chung của thị trường, không phải phân tích từng bài.</p>', true);
+}
+/** Phần riêng cho vàng: vùng giá, lịch tin USD, giờ chạy mạnh */
+function veVang() {
+    const b = P.bien_do, t = P.tt, g = S.gia, dg = P.gia_dong, cung = P.ngay_db === P.hom_nay; let h = '';
+    const chay = cung && g?.cao && g.ngay === S.hn ? g.cao - g.thap : null, pc = chay == null ? 0 : Math.min(100, chay / b.p90 * 100);
+    const v = [[dg + b.len_p80, 'Vùng xa trên'], [dg + b.len_p50, 'Vùng gần trên'], [dg - b.xuong_p50, 'Vùng gần dưới'], [dg - b.xuong_p80, 'Vùng xa dưới']].map(q => ({ v: q[0], chu: `${q[1]} ${so(q[0])}` }));
+    h += the(`Dự kiến ngày ${ngay(P.ngay_db)}`, `Lập từ nến ngày đã đóng, giá đóng ${so(dg, 1)}`, `<div class="so">${o1('Biên độ dự kiến', so(b.p50) + ' $', `80% khả năng: ${so(b.p10)}–${so(b.p90)} $`)}${o1('Hướng', E(P.huong.nghieng))}${o1('Vàng đã chạy', chay == null ? '–' : so(chay) + ' $', chay == null ? '' : so(chay / b.p50 * 100) + '% biên độ dự kiến')}${o1('ATR14', so(b.atr14) + ' $')}</div>${chay == null ? '' : `<div class="thanh"><i class="${chay > b.p90 ? 'x' : chay > b.p50 ? 'v' : ''}" style="width:${pc}%"></i></div><p class="ghi">Thanh đầy là ${so(b.p90)} $ (ngày rất mạnh).</p>`}
+    <ul><li>Vùng bán: ${so(dg + b.len_p50)}–${so(dg + b.len_p80)}. Vùng mua: ${so(dg - b.xuong_p80)}–${so(dg - b.xuong_p50)}. Nến H1 đóng ngoài vùng xa thì đứng ngoài.</li><li>Lệnh tay: SL từ ${so(2 * P.atr_m15)} $ trở lên (2 ATR M15)${S.tk && g?.k ? `, lot tối đa ${so(P.cai_dat.rui_ro_moi_lenh_tay_pct / 100 * S.tk.so_du / (2 * P.atr_m15 * g.k), 2)} để mỗi lệnh thua mất ${so(P.cai_dat.rui_ro_moi_lenh_tay_pct)}% số dư` : ''}.</li></ul>`, true);
+    let gn = P.gia_hn.slice(); if (g && gn.length && g.t > gn[gn.length - 1][0]) gn.push([g.t, g.bid]);
+    h += the('Giá vàng hôm nay và các vùng', 'USD, nến 5 phút. ' + GHI_GIO, duong(gn, { nhanX: gio, khongSo0: 1, ngang: v, cao: 300, ten: 'Giá vàng hôm nay', so: q => so(q, 2) + ' $' }), true);
+    const tin = [...P.tin, ...P.tin_sau];
+    h += the('Tin USD mạnh và vừa', `Ngày ${ngay(P.ngay_db)} và ngày giao dịch kế tiếp`, (tin.length ? bang([['Giờ VN', r => E(r.gio_vn)], ['Tin', r => E(r.tin), 't w'], ['Mức', r => E(r.muc), 't'], ['Dự báo', r => E(r.du_bao) || '–'], ['Trước', r => E(r.truoc) || '–']], tin) : '<p>Không có tin.</p>') + (P.tin_ghi_chu ? `<p class="ghi">${E(P.tin_ghi_chu)}</p>` : ''));
+    h += nhom('tt2', 'Giờ chạy mạnh, mức giá, thống kê hướng', '', () => { let h = '';
+    h += the('Giờ vàng chạy mạnh', 'Tổng biên độ nến 5 phút trong mỗi giờ, trung bình 60 ngày, USD. ' + GHI_GIO, cot([...P.gio_soi_dong].sort((a, c) => a.gio_utc - c.gio_utc).map(r => [r.gio_utc + 'h', r.bien_do_tb_1h, `${r.gio_utc}h MT5 (${r.gio_vn}h VN): ${so(r.bien_do_tb_1h)} $`]), { nua: 1, mau: '--s1', ten: 'Biên độ vàng theo giờ' }));
+    if (t && t.open) h += the('Thị trường hôm nay', E(t.xu_huong || ''), `<div class="so">${o1('Mở', so(t.open, 1))}${o1('Cao / thấp', `${so(g?.cao ?? t.high, 1)} / ${so(g?.thap ?? t.low, 1)}`)}${o1('RSI14 D1', so(t.rsi14))}${o1('EMA20 / 50 / 200', `${so(t.ema20)} / ${so(t.ema50)} / ${so(t.ema200)}`)}</div>` + bang([['Phiên', r => E(r.phien)], ['Giờ VN', r => E(r.gio_vn)], ['Biên độ', r => so(r.bien_do, 1) + ' $'], ['Đổi', r => dau(r.doi, 1) + ' $']], t.phien || []));
+    const doi = s => E(String(s).replace(/hôm nay/g, 'ngày trước').replace('Hôm nay', 'Ngày trước'));
+    h += the('Các mức giá', 'Tính từ ngày giao dịch trước', bang([['Mức', r => doi(r.muc)], ['Giá', r => so(r.gia, 1)], ['Cách giá hiện tại', r => dau(r.gia - (g?.bid ?? dg), 1)]], P.muc_gia));
+    h += the('Thống kê hướng', `Trên ${so(P.huong.n)} ngày, ${so(P.huong.co_so, 1)}% ngày tăng. Chỉ hiện các điều kiện đang đúng.`, bang([['Điều kiện', r => doi(r.dieu_kien), 'w'], ['Số ngày', r => so(r.n)], ['% ngày sau tăng', r => so(r.len_pct, 1)], ['p', r => so(r.p, 3)], ['Tin cậy', r => r.co_y_nghia ? 'Có' : 'Không']], P.huong.bang.filter(r => r.khop_hom_nay)));
+    h += the('Chấm các dự báo trước', `Khi kiểm tra trên ${b.n_kiem_tra} ngày, vùng 80% chứa ${so(b.phu_80_kiem_tra)}% số ngày; sai số trung bình ${so(b.sai_so_mo_hinh)} $`, bang([['Ngày', r => E(r.ngay.slice(8) + '/' + r.ngay.slice(5, 7)), '', r => r.ngay], ['Dự báo $', r => E(r.du_bao)], ['Thực tế $', r => so(r.thuc_te)], ['Trong vùng', r => r.trong_vung ? 'Có' : 'Không'], ['Hướng', r => E(r.dung_huong)]], [...P.cham].sort((a, c) => c.ngay.localeCompare(a.ngay))));
+    return h; });
+    return h;
+}
 const VE = {
   tt() {
     const k = S.tk, x = tinh(), g = S.gia, md = P?.cai_dat.maxdd_muc_tieu_pct || 20, K = cacKy(x), kd = K[kyDo] ? kyDo : 'nay'; let h = '';
@@ -293,7 +350,7 @@ const VE = {
     <div class="so ba">${o1('Đang thả nổi', T(x.noi), `${S.mo.length} lệnh mở`)}${o1('Tính cả thả nổi', x.homNay == null ? '–' : T(x.homNay), cungNgay && P.noi_dau_ngay != null ? 'Đầu ngày thả nổi ' + tien(P.noi_dau_ngay, true) : '')}${o1('Vốn', tien(k.von), 'Số dư ' + tien(k.so_du))}</div>${S.nap_hn ? `<p class="ghi nap">Nạp/rút hôm nay ${tien(S.nap_hn, true)}, không tính vào lãi/lỗ.</p>` : ''}</section>`;
     // 2. Các kỳ: vừa là bảng số, vừa là nút đổi biểu đồ và hai khối bên dưới
     const R = K[kd], tm = ngayTam || chonNgay || [R.tu, R.den], d0 = P ? Math.min(S.hn, ...P.ngay.map(d => d.ngay)) : S.hn, mo_ = moRong.has('chonngay');
-    h += `<section class="the rong"><div class="kys" role="group" aria-label="Chọn kỳ, ngày theo MT5">${Object.entries(K).filter(e => e[0] !== 'chon').map(([m, r]) => `<button data-kydo="${m}" aria-pressed="${m === kd}"><span>${r.ten}</span><b class="${lop(r.tien)}">${tien(r.tien, true)}</b><small>${r.pt == null ? '–' : dau(r.pt, 2) + '%'}</small></button>`).join('')}</div>${K.all ? `<div class="kyn"><button data-monc="1" aria-expanded="${mo_}" aria-pressed="${kd === 'chon'}">${kd === 'chon' ? `${R.ten}: <b class="${lop(R.tien)}">${tien(R.tien, true)}</b> (${dau(R.pt, 2)}%)` : 'Chọn từ ngày tới ngày'}</button>${mo_ ? `<div class="kyo"><label>Từ <input type="date" id="tungay" min="${isoNgay(d0)}" max="${isoNgay(S.hn)}" value="${isoNgay(tm[0])}"></label><label>Tới <input type="date" id="denngay" min="${isoNgay(d0)}" max="${isoNgay(S.hn)}" value="${isoNgay(tm[1])}"></label><button data-xemky="1">Xem</button></div>` : ''}</div>` : ''}<p class="ghi">Các số trên là lãi/lỗ đã chốt. Đường dưới là vốn, gồm cả thả nổi${R.von == null ? '' : `: ${tien(R.von, true)} trong kỳ`}.</p>${duongKy(x, R)}${P?.ms ? (l => `<div class="so ba">${o1('Tổng lot đã đóng', so(l.tong, 2), 'Hoàn phí ~' + hoan(l.tong))}${o1(TEN_TAY, so(l.tay, 2), 'Hoàn phí ~' + hoan(l.tay))}${o1('Các EA', so(l.ea, 2), 'Hoàn phí ~' + hoan(l.ea))}</div><p class="ghi nap">Hoàn phí ước tính ${HOAN_100LOT} $ cho 100 lot, chưa tính vào lãi/lỗ. Lệnh BTC thực nhận thấp hơn mức này.</p>`)(lotKy(R.tu, R.den)) : ''}<p class="ghi nap">${GHI_GIO}.</p></section>`;
+    h += `<section class="the rong"><div class="kys" role="group" aria-label="Chọn kỳ, ngày theo MT5">${Object.entries(K).filter(e => e[0] !== 'chon').map(([m, r]) => `<button data-kydo="${m}" aria-pressed="${m === kd}"><span>${r.ten}</span><b class="${lop(r.tien)}">${tien(r.tien, true)}</b><small>${r.pt == null ? '–' : dau(r.pt, 2) + '%'}</small></button>`).join('')}</div>${K.all ? `<div class="kyn"><button data-monc="1" aria-expanded="${mo_}" aria-pressed="${kd === 'chon'}">${kd === 'chon' ? `${R.ten}: <b class="${lop(R.tien)}">${tien(R.tien, true)}</b> (${dau(R.pt, 2)}%)` : 'Chọn từ ngày tới ngày'}</button>${mo_ ? `<div class="kyo"><label>Từ <input type="date" id="tungay" min="${isoNgay(d0)}" max="${isoNgay(S.hn)}" value="${isoNgay(tm[0])}"></label><label>Tới <input type="date" id="denngay" min="${isoNgay(d0)}" max="${isoNgay(S.hn)}" value="${isoNgay(tm[1])}"></label><button data-xemky="1">Xem</button></div>` : ''}</div>` : ''}<p class="ghi">Các số trên là lãi/lỗ đã chốt. Đường dưới là vốn, gồm cả thả nổi${R.von == null ? '' : `: ${tien(R.von, true)} trong kỳ`}.</p>${duongKy(x, R)}${P?.ms ? phanVon(R, kd === 'all') : ''}${P?.ms ? (l => `<div class="so ba">${o1('Tổng lot đã đóng', so(l.tong, 2), 'Hoàn phí ~' + hoan(l.tong))}${o1(TEN_TAY, so(l.tay, 2), 'Hoàn phí ~' + hoan(l.tay))}${o1('Các EA', so(l.ea, 2), 'Hoàn phí ~' + hoan(l.ea))}</div><p class="ghi nap">Hoàn phí ước tính ${HOAN_100LOT} $ cho 100 lot, chưa tính vào lãi/lỗ. Lệnh BTC thực nhận thấp hơn mức này.</p>`)(lotKy(R.tu, R.den)) : ''}<p class="ghi nap">${GHI_GIO}.</p></section>`;
     // EC: mọi đường trên một biểu đồ
     if (P?.ms) h += veEC();
     // 3. Rủi ro trong kỳ
@@ -328,24 +385,7 @@ const VE = {
   },
   ea: veEA,
   nd() {
-    const b = P.bien_do, t = P.tt, g = S.gia, dg = P.gia_dong, cung = P.ngay_db === P.hom_nay; let h = '';
-    const chay = cung && g?.cao && g.ngay === S.hn ? g.cao - g.thap : null, pc = chay == null ? 0 : Math.min(100, chay / b.p90 * 100);
-    const v = [[dg + b.len_p80, 'Vùng xa trên'], [dg + b.len_p50, 'Vùng gần trên'], [dg - b.xuong_p50, 'Vùng gần dưới'], [dg - b.xuong_p80, 'Vùng xa dưới']].map(q => ({ v: q[0], chu: `${q[1]} ${so(q[0])}` }));
-    h += the(`Dự kiến ngày ${ngay(P.ngay_db)}`, `Lập từ nến ngày đã đóng, giá đóng ${so(dg, 1)}`, `<div class="so">${o1('Biên độ dự kiến', so(b.p50) + ' $', `80% khả năng: ${so(b.p10)}–${so(b.p90)} $`)}${o1('Hướng', E(P.huong.nghieng))}${o1('Vàng đã chạy', chay == null ? '–' : so(chay) + ' $', chay == null ? '' : so(chay / b.p50 * 100) + '% biên độ dự kiến')}${o1('ATR14', so(b.atr14) + ' $')}</div>${chay == null ? '' : `<div class="thanh"><i class="${chay > b.p90 ? 'x' : chay > b.p50 ? 'v' : ''}" style="width:${pc}%"></i></div><p class="ghi">Thanh đầy là ${so(b.p90)} $ (ngày rất mạnh).</p>`}
-    <ul><li>Vùng bán: ${so(dg + b.len_p50)}–${so(dg + b.len_p80)}. Vùng mua: ${so(dg - b.xuong_p80)}–${so(dg - b.xuong_p50)}. Nến H1 đóng ngoài vùng xa thì đứng ngoài.</li><li>Lệnh tay: SL từ ${so(2 * P.atr_m15)} $ trở lên (2 ATR M15)${S.tk && g?.k ? `, lot tối đa ${so(P.cai_dat.rui_ro_moi_lenh_tay_pct / 100 * S.tk.so_du / (2 * P.atr_m15 * g.k), 2)} để mỗi lệnh thua mất ${so(P.cai_dat.rui_ro_moi_lenh_tay_pct)}% số dư` : ''}.</li></ul>`, true);
-    let gn = P.gia_hn.slice(); if (g && gn.length && g.t > gn[gn.length - 1][0]) gn.push([g.t, g.bid]);
-    h += the('Giá vàng hôm nay và các vùng', 'USD, nến 5 phút. ' + GHI_GIO, duong(gn, { nhanX: gio, khongSo0: 1, ngang: v, cao: 300, ten: 'Giá vàng hôm nay', so: q => so(q, 2) + ' $' }), true);
-    const tin = [...P.tin, ...P.tin_sau];
-    h += the('Tin USD mạnh và vừa', `Ngày ${ngay(P.ngay_db)} và ngày giao dịch kế tiếp`, (tin.length ? bang([['Giờ VN', r => E(r.gio_vn)], ['Tin', r => E(r.tin), 't w'], ['Mức', r => E(r.muc), 't'], ['Dự báo', r => E(r.du_bao) || '–'], ['Trước', r => E(r.truoc) || '–']], tin) : '<p>Không có tin.</p>') + (P.tin_ghi_chu ? `<p class="ghi">${E(P.tin_ghi_chu)}</p>` : ''));
-    h += nhom('tt2', 'Giờ chạy mạnh, mức giá, thống kê hướng', '', () => { let h = '';
-    h += the('Giờ vàng chạy mạnh', 'Tổng biên độ nến 5 phút trong mỗi giờ, trung bình 60 ngày, USD. ' + GHI_GIO, cot([...P.gio_soi_dong].sort((a, c) => a.gio_utc - c.gio_utc).map(r => [r.gio_utc + 'h', r.bien_do_tb_1h, `${r.gio_utc}h MT5 (${r.gio_vn}h VN): ${so(r.bien_do_tb_1h)} $`]), { nua: 1, mau: '--s1', ten: 'Biên độ vàng theo giờ' }));
-    if (t && t.open) h += the('Thị trường hôm nay', E(t.xu_huong || ''), `<div class="so">${o1('Mở', so(t.open, 1))}${o1('Cao / thấp', `${so(g?.cao ?? t.high, 1)} / ${so(g?.thap ?? t.low, 1)}`)}${o1('RSI14 D1', so(t.rsi14))}${o1('EMA20 / 50 / 200', `${so(t.ema20)} / ${so(t.ema50)} / ${so(t.ema200)}`)}</div>` + bang([['Phiên', r => E(r.phien)], ['Giờ VN', r => E(r.gio_vn)], ['Biên độ', r => so(r.bien_do, 1) + ' $'], ['Đổi', r => dau(r.doi, 1) + ' $']], t.phien || []));
-    const doi = s => E(String(s).replace(/hôm nay/g, 'ngày trước').replace('Hôm nay', 'Ngày trước'));
-    h += the('Các mức giá', 'Tính từ ngày giao dịch trước', bang([['Mức', r => doi(r.muc)], ['Giá', r => so(r.gia, 1)], ['Cách giá hiện tại', r => dau(r.gia - (g?.bid ?? dg), 1)]], P.muc_gia));
-    h += the('Thống kê hướng', `Trên ${so(P.huong.n)} ngày, ${so(P.huong.co_so, 1)}% ngày tăng. Chỉ hiện các điều kiện đang đúng.`, bang([['Điều kiện', r => doi(r.dieu_kien), 'w'], ['Số ngày', r => so(r.n)], ['% ngày sau tăng', r => so(r.len_pct, 1)], ['p', r => so(r.p, 3)], ['Tin cậy', r => r.co_y_nghia ? 'Có' : 'Không']], P.huong.bang.filter(r => r.khop_hom_nay)));
-    h += the('Chấm các dự báo trước', `Khi kiểm tra trên ${b.n_kiem_tra} ngày, vùng 80% chứa ${so(b.phu_80_kiem_tra)}% số ngày; sai số trung bình ${so(b.sai_so_mo_hinh)} $`, bang([['Ngày', r => E(r.ngay.slice(8) + '/' + r.ngay.slice(5, 7)), '', r => r.ngay], ['Dự báo $', r => E(r.du_bao)], ['Thực tế $', r => so(r.thuc_te)], ['Trong vùng', r => r.trong_vung ? 'Có' : 'Không'], ['Hướng', r => E(r.dung_huong)]], [...P.cham].sort((a, c) => c.ngay.localeCompare(a.ngay))));
-    return h; });
-    return h;
+    return veTT() + (P.ttm?.ds?.length && ttChon !== 'vang' ? '' : veVang());
   }
 };
 /** Tính chất và hành vi từng chiến lược */
@@ -429,7 +469,7 @@ function veEA() {
   const nh = (r, k) => r.n ? k(r) : '–'; let h = '';
   const dsAn = [...an].filter(m => M.ten[m]), khoiAn = dsAn.length ? `<div class="dan"><span class="ghi">Đã ẩn ${dsAn.length} EA, không tính vào tổng và lịch. Bấm để hiện lại:</span>${dsAn.map(m => `<button class="nho0" data-an="${m}">+ ${ten(M.ten[m])}</button>`).join('')}<button class="nho0" data-an="het">Hiện hết</button></div>` : '';
   const tay = d.filter(r => r.magic === 0), may = d.filter(r => r.magic !== 0), c = (q, k) => q.reduce((s, r) => s + (r[k] || 0), 0), co = d.filter(r => r.n), ch = d.filter(r => !r.n);
-  const khoi = (nhan, q) => o1(nhan, T(c(q, 'net')), `${so(c(q, 'n'))} lệnh, ${so(c(q, 'lot'), 2)} lot, PF ${c(q, 'lo') > 0 ? pf(c(q, 'lai') / c(q, 'lo')) : c(q, 'lai') > 0 ? '∞' : '–'}`);
+  const khoi = (nhan, q) => o1(nhan, T(c(q, 'net')), `${pv(c(q, 'net'))} vốn, ${so(c(q, 'n'))} lệnh, ${so(c(q, 'lot'), 2)} lot, PF ${c(q, 'lo') > 0 ? pf(c(q, 'lai') / c(q, 'lo')) : c(q, 'lai') > 0 ? '∞' : '–'}`);
   h += `<section class="the rong">${nutLoc(KY, ky, 'ky')}<div class="so ba">${khoi(TEN_TAY, tay)}${khoi('Các EA cộng lại', may)}${khoi('Tổng', d)}</div><p class="ghi nap">Lãi/lỗ đã chốt, ${dvt()}. ${TEN_TAY} là các lệnh vào tay, không có magic.</p></section>`;
   const hang = r => { const mo = chonMg === r.magic; return `<div class="ea"><button class="eah" data-mg="${r.magic}" aria-expanded="${mo}"><span><b>${mgTen(r)}</b><small>${r.n ? `${so(r.n)} lệnh${r.n < 30 ? ' (còn ít)' : ''}, thắng ${so(r.thang / r.n * 100)}%, PF ${pf(r.pf)}` : `${r.mo} lệnh đang mở`}${r.n && r.mo ? `, thả nổi ${tien(r.noi, true)}` : ''}</small></span>${duongNho(r.magic)}<b>${T(r.n ? r.net : r.noi)}</b></button>${mo ? chiTietEA(r) : ''}</div>`; };
   h += the('Xếp hạng', 'Đường nhỏ là đường vốn từ đầu, gồm thả nổi, mỗi EA một thang riêng. Bấm một dòng để xem lớn.', `<div class="sx luon"><label>Xếp theo <select id="chonxep">${Object.entries(XEP).map(([k, v]) => `<option value="${k}"${k === xep ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></label>${nutChieu('data-chieu="1"', xepG)}</div>` + khoiAn + (co.map(hang).join('') || '<p>Không có EA nào đóng lệnh trong kỳ này.</p>') + (ch.length ? `<h3>Chưa đóng lệnh nào, đang thả nổi</h3>` + ch.map(hang).join('') : ''), true);
@@ -468,14 +508,14 @@ function veEC() {
   let ghi, hinh;
   if (co.length === 1) {
     const c = co[0], e = P.ms.duong[c.m], [, chot, , noi] = e[e.length - 1], r = P.ms.bang.all.find(z => z.magic === c.m);
-    ghi = `<b>${c.ten}</b>, từ đầu, ${dvt()}: chốt ${tien(chot, true)}, thả nổi ${tien(noi - chot, true)}${r?.ddn == null ? '' : `, sụt sâu nhất ${tien(r.ddn)}`}. Bấm lại tên để về bảng chung.`;
+    ghi = `<b>${c.ten}</b>, từ đầu, ${dvt()}: chốt ${tien(chot, true)} (${pv(chot)} vốn ban đầu${r?.n && r.apr != null ? `, APR ${dau(r.apr, 1)}%` : ''}), thả nổi ${tien(noi - chot, true)}${r?.ddn == null ? '' : `, sụt sâu nhất ${tien(r.ddn)}`}. Bấm lại tên để về bảng chung.`;
     hinh = duongDoi(duongEA(c.m), false, H - 26);
   } else {
     const id = HINH.push({ kieu: 'n', ds: q, X, Y, tr, H, day, W }) - 1;
     ghi = `Lãi/lỗ đã chốt từ đầu, ${dvt()}, không tính thả nổi. Bấm một tên để xem riêng, có cả thả nổi; bấm thêm tên khác để so sánh.`;
     hinh = `<svg viewBox="0 0 ${W} ${H}" data-h="${id}" role="img" aria-label="Lãi lỗ đã chốt của toàn tài khoản, ${TEN_TAY} và từng EA">${s}<g class="tro"></g></svg>`;
   }
-  return the('EC', ghi, nut + hinh + `<div class="ecds">${ds.map(c => `<button data-ec="${c.m}" aria-pressed="${ecChon.has(c.m)}"${co.length && !ecChon.has(c.m) ? ' class="mo_"' : ''}><i style="background:${c.mau}"></i><span>${c.ten}</span><b>${T(c.v)}</b></button>`).join('')}</div>${an.size ? '<p class="ghi nap">Đang ẩn một số EA nên không có đường cộng chung. Vào tab EA, bấm “Hiện hết” để xem lại.</p>' : ''}`, true);
+  return the('EC', ghi, nut + hinh + `<div class="ecds">${ds.map(c => `<button data-ec="${c.m}" aria-pressed="${ecChon.has(c.m)}"${co.length && !ecChon.has(c.m) ? ' class="mo_"' : ''}><i style="background:${c.mau}"></i><span>${c.ten}</span><b>${T(c.v)}<small>${pv(c.v)}</small></b></button>`).join('')}</div>${an.size ? '<p class="ghi nap">Đang ẩn một số EA nên không có đường cộng chung. Vào tab EA, bấm “Hiện hết” để xem lại.</p>' : ''}`, true);
 }
 /** Trỏ trên biểu đồ nhiều đường: lấy đường gần ngón tay nhất */
 function troEC(e, v, h, x, y) {
@@ -567,7 +607,7 @@ $('#ruot').addEventListener('click', e => { const b = e.target.closest('[data-lo
 $('#ruot').addEventListener('toggle', e => { const g = e.target.dataset?.g; if (g) { e.target.open ? moRong.add(g) : moRong.delete(g); if (e.target.open && e.target.dataset.luoi && !e.target.querySelector('.ruotnhom').innerHTML) ve(); } }, true);
 $('#ruot').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
-  if (s.an) { s.an === 'het' ? an.clear() : an.has(s.an) ? an.delete(s.an) : an.add(s.an); kho('an', [...an].join(',')); } else if (s.ec) { const m = +s.ec; s.ec === 'het' ? ecChon.clear() : s.ec === 'ea' ? ecChon = new Set(dsEC().filter(c => c.m > 0).map(c => c.m)) : ecChon.has(m) ? ecChon.delete(m) : ecChon.add(m); } else if (s.ky) ky = s.ky; else if (s.chieu) xepG = -xepG; else if (s.sap) { const [k, i] = s.sap.split('.').map(Number), b = KB[k], c = SAP[b.khoa]; SAP[b.khoa] = { i, g: c?.i === i ? -c.g : chieuDau(b, i) }; } else if (s.kydo) { kyDo = s.kydo; moRong.delete('chonngay'); } else if (s.monc) { moRong.has('chonngay') ? moRong.delete('chonngay') : moRong.add('chonngay'); }
+  if (s.an) { s.an === 'het' ? an.clear() : an.has(s.an) ? an.delete(s.an) : an.add(s.an); kho('an', [...an].join(',')); } else if (s.tt) ttChon = s.tt; else if (s.tin != null) tinChon = s.tin; else if (s.ec) { const m = +s.ec; s.ec === 'het' ? ecChon.clear() : s.ec === 'ea' ? ecChon = new Set(dsEC().filter(c => c.m > 0).map(c => c.m)) : ecChon.has(m) ? ecChon.delete(m) : ecChon.add(m); } else if (s.ky) ky = s.ky; else if (s.chieu) xepG = -xepG; else if (s.sap) { const [k, i] = s.sap.split('.').map(Number), b = KB[k], c = SAP[b.khoa]; SAP[b.khoa] = { i, g: c?.i === i ? -c.g : chieuDau(b, i) }; } else if (s.kydo) { kyDo = s.kydo; moRong.delete('chonngay'); } else if (s.monc) { moRong.has('chonngay') ? moRong.delete('chonngay') : moRong.add('chonngay'); }
   else if (s.xemky) { const v = ['#tungay', '#denngay'].map(q => $(q)).map(q => Math.min(Math.max(Date.parse(q.value) || +Date.parse(q.min), Date.parse(q.min)), Date.parse(q.max))); chonNgay = v.sort((a, b) => a - b); ngayTam = null; kyDo = 'chon'; moRong.delete('chonngay'); } else if (s.mg) chonMg = chonMg === +s.mg ? null : +s.mg; else if (s.ngay) lichN = lichN === +s.ngay ? null : +s.ngay;
   else if (s.lich) { const [y, m] = lichT.split('-').map(Number); lichT = new Date(Date.UTC(y, m - 1 + +s.lich, 1)).toISOString().slice(0, 7); lichN = null; } else return;
   ve();
