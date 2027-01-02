@@ -181,7 +181,7 @@ function tinh() {
 }
 
 /* ---------- các thẻ ---------- */
-const TAB = { tt: 'Tổng quan', hs: 'Hiệu suất', ea: 'EA', nd: 'Thị trường' };
+const TAB = { tt: 'Tổng quan', hs: 'Hiệu suất', ea: 'EA', nd: 'Thị trường', dm: 'Portfolio' };
 /** Mục chi tiết: đóng sẵn, chỉ dựng nội dung khi mở để trang nhẹ */
 const nhom = (id, chu, phu, ve_) => `<details class="nhom rong" data-g="${id}" data-luoi="1"${moRong.has(id) ? ' open' : ''}><summary><b>${chu}</b>${phu ? `<span>${phu}</span>` : ''}</summary><div class="ruotnhom">${moRong.has(id) ? ve_() : ''}</div></details>`;
 const dong = (nhan, so_, phu = '') => `<div class="dong"><span>${nhan}${phu ? `<small>${phu}</small>` : ''}</span><b>${so_}</b></div>`;
@@ -341,7 +341,23 @@ function veVang() {
     return h; });
     return h;
 }
+/* ---------- portfolio giả lập 1 tỷ đồng ---------- */
+const DM_MA = ['vn', 'my', 'tp', 'tm', 'vang', 'btc'], DM_NGAN = { vn: 'CK VN', my: 'CK Mỹ', tp: 'Trái phiếu', tm: 'Tiền mặt', vang: 'Vàng', btc: 'BTC' };
+const trieu = (x, k = 1) => so(x / 1e6, k), dTrieu = x => `<span class="${lop(Math.round(x / 1e5))}">${dau(x / 1e6, 1)}</span>`, ty = x => so(x / 1e9, 2) + ' tỷ';
+const ngayNam = t => t == null ? '–' : `${ngay(t)}/${new Date(t).getUTCFullYear()}`, thangNam = t => { const d = new Date(t); return `${hai(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`; };
+function veDM() {
+  const Q = P.dm; if (!Q?.ck) return the('Portfolio', '', '<p>Đang chờ bản phân tích có danh mục (khoảng 5 phút).</p>', true);
+  const c = Q.ck, q = Q.qua, a = q.dm, tl = c.tai.map(r => so(r.dich)).join(':'); let h = '';
+  h += `<section class="the rong"><h2>Chu kỳ mới</h2><p class="ghi">Giả lập, bắt đầu ${ngayNam(c.tu)} với ${ty(c.von)} đồng, tỉ trọng ${tl}. Đơn vị triệu đồng.</p><div class="so">${o1('Giá trị hiện tại', trieu(c.gia_tri), 'triệu đồng')}${o1('Lãi/lỗ', dTrieu(c.lai), phanTram(c.pt))}${o1('Hôm nay', dTrieu(c.ngay1), `7 ngày: ${dau(c.ngay7 / 1e6, 1)}`)}${o1('Sụt sâu nhất', phanTram(c.sut), `Cao ${trieu(c.cao)}, thấp ${trieu(c.thap)}`)}</div>${duong(c.duong.map(p => [p[0], p[1] / 1e6]), { nhanX: ngay, khongSo0: 1, cao: 240, ten: 'Giá trị danh mục chu kỳ mới', ngang: [{ v: c.von / 1e6, chu: 'Vốn ban đầu' }], chu: p => `${ngayNam(p[0])}  ${so(p[1], 1)} triệu` })}</section>`;
+  h += the('Từng phần', `Triệu đồng. Cân bằng lại về tỉ trọng gốc ngày ${ngayNam(c.can_lai)}`, bang([['Tài sản', r => E(r.ten), 'w'], ['Vốn', r => trieu(r.von), '', r => r.von], ['Hiện tại', r => trieu(r.gia_tri), '', r => r.gia_tri], ['Lãi/lỗ', r => dTrieu(r.lai), '', r => r.lai], ['%', r => phanTram(r.pt), '', r => r.pt], ['7 ngày', r => dTrieu(r.ngay7), '', r => r.ngay7], ['Tỉ trọng', r => so(r.ty_trong, 1) + '%', '', r => r.ty_trong], ['Lệch gốc', r => dau(Math.round((r.ty_trong - r.dich) * 10) / 10 || 0, 1) + ' điểm', '', r => r.ty_trong - r.dich], ['Giá đầu → nay', r => r.lai_nam != null ? `${so(r.lai_nam, 1)}%/năm` : `${so(r.gia_dau, r.ma === 'btc' ? 0 : 1)} → ${so(r.gia, r.ma === 'btc' ? 0 : 1)}`, '', r => r.pt]], c.tai), true);
+  h += `<section class="the rong"><h2>10 năm trước</h2><p class="ghi">Nếu bỏ ${ty(c.von)} từ ${ngayNam(q.tu)} tới ${ngayNam(q.den)}, cùng tỉ trọng, mỗi năm cân bằng lại một lần.</p><div class="so">${o1('Giá trị cuối', ty(a.cuoi), `Lãi ${dau(a.lai)}%`)}${o1('Lãi bình quân năm', phanTram(a.cagr, 1), 'Lãi kép')}${o1('Sụt sâu nhất', phanTram(a.sut, 1), `${thangNam(a.sut_tu)} tới ${thangNam(a.sut_day)}`)}${o1('Tháng có lãi', so(a.thang_lai) + '%', `Biến động ${so(a.bien_dong, 1)}%/năm`)}</div>${duong(q.duong.map(p => [p[0], p[1] / 1e9]), { nhanX: thangNam, khongSo0: 1, cao: 240, ten: 'Giá trị danh mục 10 năm', chu: p => `${ngayNam(p[0])}  ${so(p[1], 2)} tỷ` })}<p class="ghi">Hơn nửa số lãi là nhờ BTC, nhất là năm 2017. Không tính năm 2017 thì còn ${so(q.bo_nam_dau.cagr, 1)}%/năm; bỏ hẳn BTC còn ${so(q.ko_btc.cagr, 1)}%/năm. Không nên lấy ${so(a.cagr, 1)}% làm kỳ vọng cho chu kỳ mới.</p></section>`;
+  h += the('Từng năm', 'Lãi lỗ %, đã đổi ra đồng', cot(q.nam.map(r => [String(r.nam), r.dm, `${r.nam}: ${dau(r.dm, 1)}%, cuối năm ${ty(r.cuoi)}`]), { ten: 'Lãi lỗ từng năm của danh mục' }) + bang([['Năm', r => String(r.nam), '', r => r.nam], ['Danh mục', r => `<b>${phanTram(r.dm, 1)}</b>`, '', r => r.dm], ['Cuối năm', r => ty(r.cuoi), '', r => r.cuoi], ['Sụt sâu nhất', r => phanTram(r.sut, 1), '', r => r.sut], ...DM_MA.map(k => [DM_NGAN[k], r => phanTram(r[k], 1), '', r => r[k]])], [...q.nam].reverse()), true);
+  h += the('So sánh 10 năm', `Cùng ${ty(c.von)} bỏ vào từng thứ`, bang([['Cách đầu tư', r => E(r.ten), 'w'], ['Giá trị cuối', r => ty(r.cuoi), '', r => r.cuoi], ['Mỗi năm', r => phanTram(r.cagr, 1), '', r => r.cagr], ['Sụt sâu nhất', r => phanTram(r.sut, 1), '', r => r.sut], ['Biến động', r => so(r.bien_dong, 1) + '%', '', r => r.bien_dong]], [{ ten: 'Danh mục, cân bằng mỗi năm', ...a }, { ten: 'Danh mục, không cân bằng', ...q.giu }, { ten: 'Danh mục, bỏ BTC', ...q.ko_btc }, ...q.tai.map(r => ({ ...r, ten: '100% ' + r.ten }))]) + `<p class="ghi">Không cân bằng thì sau 10 năm BTC phình tới ${so(q.cuoi_giu.btc)}% danh mục.</p>`, true);
+  h += the('Cách tính', '', `<ul class="dmgt"><li>Chứng khoán VN là VN-Index, chứng khoán Mỹ là S&amp;P 500, chưa gồm cổ tức. Vàng là giá thế giới, không phải SJC. Mỹ, vàng, BTC đổi ra đồng theo tỉ giá từng ngày.</li><li>Trái phiếu ngân hàng tính theo mệnh giá và lãi trái phiếu VietinBank công bố (6,3–8,4%/năm). Giai đoạn trước 11/2017 và 11/2024–11/2026 là ước tính. Chu kỳ mới dùng ${so(Q.lai_tp.at(-1)[1], 1)}%/năm, mức bình quân trái phiếu ngân hàng phát hành tháng 11/2026.</li><li>Tiền mặt qua đêm FlowX giả định ${so(Q.lai_tm, 1)}%/năm cho mọi năm, vì không tìm được mức công bố.</li><li>Chưa trừ thuế, phí mua bán và rủi ro trái phiếu không trả được nợ.</li></ul>`, true);
+  return h;
+}
 const VE = {
+  dm: veDM,
   tt() {
     const k = S.tk, x = tinh(), g = S.gia, md = P?.cai_dat.maxdd_muc_tieu_pct || 20, K = cacKy(x), kd = K[kyDo] ? kyDo : 'nay'; let h = '';
     const cungNgay = P && P.hom_nay === S.hn;
